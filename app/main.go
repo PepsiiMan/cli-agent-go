@@ -145,7 +145,7 @@ func main() {
 					panic("malformed json from chatcompletion response")
 				}
 				path := params["file_path"].(string)
-				content := params["content"].([]byte)
+				content := params["content"].(string)
 				file, err := os.Open(path)
 				if err != nil {
 					if os.IsNotExist(err) {
@@ -157,7 +157,7 @@ func main() {
 						panic("error reading file")
 					}
 				}
-				_, err = file.Write(content)
+				_, err = file.WriteString(content)
 				if err != nil {
 					panic("error writing to file")
 				}
