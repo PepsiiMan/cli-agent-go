@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/openai/openai-go/v3"
@@ -77,5 +79,26 @@ func main() {
 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
 
 	// TODO: Uncomment the line below to pass the first stage
-	fmt.Print(resp.Choices[0].Message.Content)
+	if resp.Choices[0].Message.ToolCalls == nil {
+
+		fmt.Print(resp.Choices[0].Message.Content)
+		return
+	}
+	tool := resp.Choices[0].Message.ToolCalls[0].Function.Name
+	if tool == "Read" {
+		var params map[string]any
+		err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
+		if err != nil {
+			panic("malformed json from chatcompletion response")
+		}
+		file, err := os.Open(params["file_path"].(string))
+		if err != nil {
+			panic("error reading file")
+		}
+		content, err := io.ReadAll(file)
+		if err != nil {
+			panic("error reading file")
+		}
+		fmt.Println(string(content))
+	}
 }
