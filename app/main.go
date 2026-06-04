@@ -91,6 +91,7 @@ func main() {
 		if err != nil {
 			panic("malformed json from chatcompletion response")
 		}
+		fmt.Println(params)
 		file, err := os.Open(params["file_path"].(string))
 		if err != nil {
 			panic("error reading file")
