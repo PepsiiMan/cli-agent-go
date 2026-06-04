@@ -51,7 +51,7 @@ func main() {
 				Model:    "anthropic/claude-haiku-4.5",
 				Messages: messages,
 				Tools: []openai.ChatCompletionToolUnionParam{
-					openai.ChatCompletionToolUnionParam{
+					{
 						OfFunction: &openai.ChatCompletionFunctionToolParam{
 							Function: shared.FunctionDefinitionParam{
 								Name:        "Read",
@@ -65,6 +65,28 @@ func main() {
 										},
 									},
 									"required": []string{"file_path"},
+								},
+							},
+						},
+					},
+					{
+						OfFunction: &openai.ChatCompletionFunctionToolParam{
+							Function: shared.FunctionDefinitionParam{
+								Name:        "Write",
+								Description: openai.String("Write content to a file"),
+								Parameters: map[string]any{
+									"type":     "object",
+									"required": []string{"file_path", "content"},
+									"properties": map[string]any{
+										"file_path": map[string]any{
+											"type":        "string",
+											"description": "The path of the file to write to",
+										},
+										"content": map[string]any{
+											"type":        "string",
+											"description": "The content to write to the file",
+										},
+									},
 								},
 							},
 						},
@@ -104,6 +126,40 @@ func main() {
 				content, err := io.ReadAll(file)
 				if err != nil {
 					panic("error reading file")
+				}
+				messages = append(messages,
+					openai.ChatCompletionMessageParamUnion{
+						OfTool: &openai.ChatCompletionToolMessageParam{
+							Role:       "tool",
+							ToolCallID: tool.ID,
+							Content: openai.ChatCompletionToolMessageParamContentUnion{
+								OfString: openai.String(string(content)),
+							},
+						},
+					},
+				)
+			} else if tool.Function.Name == "Write" {
+				var params map[string]any
+				err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
+				if err != nil {
+					panic("malformed json from chatcompletion response")
+				}
+				path := params["file_path"].(string)
+				content := params["content"].([]byte)
+				file, err := os.Open(path)
+				if err != nil {
+					if os.IsNotExist(err) {
+						file, err = os.Create(path)
+						if err != nil {
+							panic("error creating file")
+						}
+					} else {
+						panic("error reading file")
+					}
+				}
+				_, err = file.Write(content)
+				if err != nil {
+					panic("error writing to file")
 				}
 				messages = append(messages,
 					openai.ChatCompletionMessageParamUnion{
