@@ -53,6 +53,7 @@ func main() {
 							Name:        "Read",
 							Description: openai.String("Read and return the contents of a file"),
 							Parameters: map[string]any{
+								"type": "object",
 								"properties": map[string]any{
 									"file_path": map[string]any{
 										"type":        "string",
@@ -91,7 +92,6 @@ func main() {
 		if err != nil {
 			panic("malformed json from chatcompletion response")
 		}
-		fmt.Println(resp.Choices[0].Message.ToolCalls[0].Function.Arguments)
 		file, err := os.Open(params["file_path"].(string))
 		if err != nil {
 			panic("error reading file")
