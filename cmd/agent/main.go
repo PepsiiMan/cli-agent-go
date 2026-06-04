@@ -9,9 +9,9 @@ import (
 	"os"
 	"os/exec"
 
+	"github.com/codecrafters-io/claude-code-starter-go/internal/tools"
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
-	"github.com/openai/openai-go/v3/shared"
 )
 
 func main() {
@@ -49,68 +49,9 @@ func main() {
 		resp, err := client.Chat.Completions.New(
 			context.Background(),
 			openai.ChatCompletionNewParams{
-				Model:    "anthropic/claude-haiku-4.5",
+				Model:    "openrouter/free",
 				Messages: messages,
-				Tools: []openai.ChatCompletionToolUnionParam{
-					{
-						OfFunction: &openai.ChatCompletionFunctionToolParam{
-							Function: shared.FunctionDefinitionParam{
-								Name:        "Read",
-								Description: openai.String("Read and return the contents of a file"),
-								Parameters: map[string]any{
-									"type": "object",
-									"properties": map[string]any{
-										"file_path": map[string]any{
-											"type":        "string",
-											"description": "The path to the file to read",
-										},
-									},
-									"required": []string{"file_path"},
-								},
-							},
-						},
-					},
-					{
-						OfFunction: &openai.ChatCompletionFunctionToolParam{
-							Function: shared.FunctionDefinitionParam{
-								Name:        "Write",
-								Description: openai.String("Write content to a file"),
-								Parameters: map[string]any{
-									"type":     "object",
-									"required": []string{"file_path", "content"},
-									"properties": map[string]any{
-										"file_path": map[string]any{
-											"type":        "string",
-											"description": "The path of the file to write to",
-										},
-										"content": map[string]any{
-											"type":        "string",
-											"description": "The content to write to the file",
-										},
-									},
-								},
-							},
-						},
-					},
-					{
-						OfFunction: &openai.ChatCompletionFunctionToolParam{
-							Function: shared.FunctionDefinitionParam{
-								Name:        "Bash",
-								Description: openai.String("Execute a shell command"),
-								Parameters: map[string]any{
-									"type":     "object",
-									"required": []string{"command"},
-									"properties": map[string]any{
-										"command": map[string]any{
-											"type":        "string",
-											"description": "The command to execute",
-										},
-									},
-								},
-							},
-						},
-					},
-				},
+				Tools:    tools.All,
 			},
 		)
 		if err != nil {
@@ -122,9 +63,6 @@ func main() {
 		}
 		messages = append(messages, resp.Choices[0].Message.ToParam())
 
-		// You can use print statements as follows for debugging, they'll be visible when running tests.
-		fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
-
 		if resp.Choices[0].Message.ToolCalls == nil {
 
 			fmt.Print(resp.Choices[0].Message.Content)
@@ -132,7 +70,8 @@ func main() {
 		}
 
 		for _, tool := range resp.Choices[0].Message.ToolCalls {
-			if tool.Function.Name == "Read" {
+			switch tool.Function.Name {
+			case "Read":
 				var params map[string]any
 				err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
 				if err != nil {
@@ -157,7 +96,7 @@ func main() {
 						},
 					},
 				)
-			} else if tool.Function.Name == "Write" {
+			case "Write":
 				var params map[string]any
 				err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
 				if err != nil {
@@ -191,14 +130,14 @@ func main() {
 						},
 					},
 				)
-			} else if tool.Function.Name == "Bash" {
+			case "Bash":
 				var params map[string]any
 				err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
 				if err != nil {
 					panic("malformed json from chatcompletion response")
 				}
 				command := params["command"].(string)
-				cmd := exec.Command("sh", "-c", command)
+				cmd := exec.Command("bash", "-c", command)
 				output, err := cmd.CombinedOutput()
 				if err != nil {
 					panic("error in command output")
