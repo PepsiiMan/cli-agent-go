@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
@@ -91,6 +92,24 @@ func main() {
 							},
 						},
 					},
+					{
+						OfFunction: &openai.ChatCompletionFunctionToolParam{
+							Function: shared.FunctionDefinitionParam{
+								Name:        "Bash",
+								Description: openai.String("Execute a shell command"),
+								Parameters: map[string]any{
+									"type":     "object",
+									"required": []string{"command"},
+									"properties": map[string]any{
+										"command": map[string]any{
+											"type":        "string",
+											"description": "The command to execute",
+										},
+									},
+								},
+							},
+						},
+					},
 				},
 			},
 		)
@@ -168,6 +187,30 @@ func main() {
 							ToolCallID: tool.ID,
 							Content: openai.ChatCompletionToolMessageParamContentUnion{
 								OfString: openai.String(string(content)),
+							},
+						},
+					},
+				)
+			} else if tool.Function.Name == "Bash" {
+				var params map[string]any
+				err = json.Unmarshal([]byte(resp.Choices[0].Message.ToolCalls[0].Function.Arguments), &params)
+				if err != nil {
+					panic("malformed json from chatcompletion response")
+				}
+				command := params["command"].(string)
+				cmd := exec.Command("sh", "-c", command)
+				output, err := cmd.CombinedOutput()
+				if err != nil {
+					panic("error in command output")
+				}
+
+				messages = append(messages,
+					openai.ChatCompletionMessageParamUnion{
+						OfTool: &openai.ChatCompletionToolMessageParam{
+							Role:       "tool",
+							ToolCallID: tool.ID,
+							Content: openai.ChatCompletionToolMessageParamContentUnion{
+								OfString: openai.String(string(output)),
 							},
 						},
 					},
